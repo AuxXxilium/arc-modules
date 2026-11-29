@@ -1,0 +1,102 @@
+igc: NVM and gPHY firmware version in ethtool -i
+
+Mainline 01bb6129c641 "igc: Expose the NVM version" and 94f794d15a5e
+"igc: Expose the gPHY firmware version", as the prebuilt set's 5.10 igc
+had them (igc_read_phy_fw_version): ethtool -i shows "firmware-version:
+<NVM>:<gPHY>" instead of nothing.
+
+--- a/igc_defines.h
++++ b/igc_defines.h
+@@ -160,6 +160,7 @@
+ #define IGC_NVM_RW_REG_START	1    /* Start operation */
+ #define IGC_NVM_RW_ADDR_SHIFT	2    /* Shift to the address bits */
+ #define IGC_NVM_POLL_READ	0    /* Flag for polling for read complete */
++#define IGC_NVM_DEV_STARTER	5    /* Dev_starter Version */
+ 
+ /* NVM Word Offsets */
+ #define NVM_CHECKSUM_REG		0x003F
+--- a/igc_ethtool.c
++++ b/igc_ethtool.c
+@@ -129,10 +129,27 @@
+ 				    struct ethtool_drvinfo *drvinfo)
+ {
+ 	struct igc_adapter *adapter = netdev_priv(netdev);
++	struct igc_hw *hw = &adapter->hw;
++	u16 nvm_version = 0;
++	u16 gphy_version;
+ 
+ 	strlcpy(drvinfo->driver,  igc_driver_name, sizeof(drvinfo->driver));
+ 
+-	/* add fw_version here */
++	/* NVM image version is reported as firmware version for i225 device */
++	hw->nvm.ops.read(hw, IGC_NVM_DEV_STARTER, 1, &nvm_version);
++
++	/* gPHY firmware version is reported as PHY FW version */
++	gphy_version = igc_read_phy_fw_version(hw);
++
++	scnprintf(adapter->fw_version,
++		  sizeof(adapter->fw_version),
++		  "%x:%x",
++		  nvm_version,
++		  gphy_version);
++
++	strlcpy(drvinfo->fw_version, adapter->fw_version,
++		sizeof(drvinfo->fw_version));
++
+ 	strlcpy(drvinfo->bus_info, pci_name(adapter->pdev),
+ 		sizeof(drvinfo->bus_info));
+ 
+--- a/igc.h
++++ b/igc.h
+@@ -224,6 +224,8 @@
+ 	struct timecounter tc;
+ 	struct timespec64 prev_ptp_time; /* Pre-reset PTP clock */
+ 	ktime_t ptp_reset_start; /* Reset time in clock mono */
++
++	char fw_version[32];
+ };
+ 
+ void igc_up(struct igc_adapter *adapter);
+--- a/igc_phy.c
++++ b/igc_phy.c
+@@ -785,3 +785,21 @@
+ 
+ 	return ret_val;
+ }
++
++/**
++ * igc_read_phy_fw_version - Read gPHY firmware version
++ * @hw: pointer to the HW structure
++ */
++u16 igc_read_phy_fw_version(struct igc_hw *hw)
++{
++	struct igc_phy_info *phy = &hw->phy;
++	u16 gphy_version = 0;
++	u16 ret_val;
++
++	/* NVM image version is reported as firmware version for i225 device */
++	ret_val = phy->ops.read_reg(hw, IGC_GPHY_VERSION, &gphy_version);
++	if (ret_val)
++		hw_dbg("igc_phy: read wrong gphy version\n");
++
++	return gphy_version;
++}
+--- a/igc_phy.h
++++ b/igc_phy.h
+@@ -17,5 +17,6 @@
+ void igc_power_down_phy_copper(struct igc_hw *hw);
+ s32 igc_write_phy_reg_gpy(struct igc_hw *hw, u32 offset, u16 data);
+ s32 igc_read_phy_reg_gpy(struct igc_hw *hw, u32 offset, u16 *data);
++u16 igc_read_phy_fw_version(struct igc_hw *hw);
+ 
+ #endif
+--- a/igc_regs.h
++++ b/igc_regs.h
+@@ -13,6 +13,7 @@
+ #define IGC_MDICNFG		0x00E04  /* MDC/MDIO Configuration - RW */
+ #define IGC_CONNSW		0x00034  /* Copper/Fiber switch control - RW */
+ #define IGC_I225_PHPM		0x00E14  /* I225 PHY Power Management */
++#define IGC_GPHY_VERSION	0x0001E  /* I225 gPHY Firmware Version */
+ 
+ /* Internal Packet Buffer Size Registers */
+ #define IGC_RXPBS		0x02404  /* Rx Packet Buffer Size - RW */

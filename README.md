@@ -91,8 +91,8 @@ python3, make, gcc (host tools), patch, git, flock.
    where the source is a newer or another platform's (see platforms.conf),
    and `config/<series>/patches/*.patch` are applied (fixes that let an
    in-tree driver build against Synology's tree, and on 5.10 the device IDs
-   the prebuilt e1000e, igc, i2c-i801 and snd-hda-intel knew that 5.10.55's
-   lack: patches 0007-0010).
+   the prebuilt e1000e, i2c-i801 and snd-hda-intel knew that 5.10.55's
+   lack: patches 0007, 0009 and 0010; igc comes from src/igc instead).
    Bools the official kernel has off that something in the fragment selects
    (IRQ_POLL on the nk kernels, or the HDMI/SYNC_FILE a DRM driver needs on
    4.4) are not an error: what selects them is turned off and listed in the
@@ -340,6 +340,7 @@ Each `src/<name>/module.conf` is a shell fragment:
 | `ORIGIN` | where the source comes from (repository and commit, or release) |
 | `SERIES` | kernel series it builds for (`"4.4 5.10"`) |
 | `FETCH_URL`, `FETCH_KEY` | a pinned download instead of vendored files (`FETCH_KEY` names it in the cache, its sha256 is in `checksums.sha256`); `FETCH_STRIP` components are stripped (default 1) |
+| `FETCH_PATH` | only these paths of the download (one driver's folder of a kernel tarball), with `FETCH_STRIP` set to its depth |
 | `FETCH_INNER` | the driver's tarball inside the download (a vendor zip or source RPM, `scripts/inner.py`): a member pattern, `a!b` for a member of a member; the checksum pins the download |
 | `FETCH_UA` | user agent for the download (Supermicro's and Marvell's servers refuse curl's) |
 | `SUBDIR` | the folder (inside the source) that holds the Kbuild Makefile |
@@ -370,7 +371,9 @@ Kinds of sources here:
   (5.10 without IRQ_POLL) and mpi3mr 8.19.1 (5.10); Mellanox OFED
   4.1-1.0.2.0 (mlx_compat, the InfiniBand core, mlx4/mlx5) where DSM ships
   it; Microchip smartpqi 2.1.42-011, Motorcomm yt6801, aqc111 (4.4),
-  WireGuard and exFAT for 4.4, igc for 4.4, Coral gasket/apex for 4.4,
+  WireGuard and exFAT for 4.4, igc (jim3ma's 1.3.1 on 4.4; on 5.10 Linux
+  5.10.275's, since Synology's 5.10.55 igc rejects the I226's PHY at
+  probe), Coral gasket/apex for 4.4,
   frankcrawford's it87 (where the official kernel has no it87),
   ashmem/binder (anbox, 4.4), AIC8800 aic_load_fw, acpi_call, tty0tty, WCH
   ch35x_38x,

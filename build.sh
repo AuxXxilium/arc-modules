@@ -567,7 +567,7 @@ build_one_oot() {
   local t="$1" w="$2" series="$3" name="$4" rep="$5"
   local s="${ROOT}/src/${name}" d="${w}/oot/${name}" rc=0
   # module.conf variables
-  local SERIES="" FETCH_URL="" FETCH_KEY="" FETCH_STRIP=1 FETCH_INNER="" FETCH_UA="" SUBDIR="." MAKE_ARGS="" KERNEL_FILES=""
+  local SERIES="" FETCH_URL="" FETCH_KEY="" FETCH_STRIP=1 FETCH_INNER="" FETCH_PATH="" FETCH_UA="" SUBDIR="." MAKE_ARGS="" KERNEL_FILES=""
   local GIT_URL="" GIT_COMMIT="" BACKPORT_DEFCONFIG="" UNLESS_OFFICIAL="" IF_OFFICIAL="" PLATFORMS="" FILES_FROM="" BUILD="kbuild"
   local INSTALL_DIR=""
   unset -f oot_prepare 2>/dev/null || true
@@ -614,7 +614,11 @@ build_one_oot() {
         || { rm -f "${d}.inner"; echo "${name}: FAILED, cannot unpack ${FETCH_INNER} from ${key}" >>"${rep}"; return 1; }
       rm -f "${d}.inner"
     else
-      tar -xaf "${CACHE_DIR}/${key}" -C "${d}" --strip-components="${FETCH_STRIP}"
+      # FETCH_PATH: only these folders of the download (one driver of a
+      # whole kernel tarball)
+      # shellcheck disable=SC2086
+      tar -xaf "${CACHE_DIR}/${key}" -C "${d}" --strip-components="${FETCH_STRIP}" ${FETCH_PATH} \
+        || { echo "${name}: FAILED, cannot unpack ${FETCH_PATH:-${key}} from ${key}" >>"${rep}"; return 1; }
     fi
   elif [ -n "${FILES_FROM}" ]; then
     # another recipe's vendored files (src/<FILES_FROM>)

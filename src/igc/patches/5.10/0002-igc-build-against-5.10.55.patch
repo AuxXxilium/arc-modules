@@ -1,0 +1,30 @@
+igc: build against 5.10.55
+
+Two 5.10.y backports use what Synology's 5.10.55 does not have:
+- skb_csum_is_sctp() (5.11) is skb->csum_not_inet,
+- pci_enable_ptm() is neither declared for drivers nor exported, and every
+  DSM 5.10 kernel has CONFIG_PCIE_PTM off: the driver gets the -EINVAL the
+  kernel's own stub would give and goes on without PTM, as upstream does on
+  a kernel without PTM.
+
+--- a/igc_main.c
++++ b/igc_main.c
+@@ -1061,7 +1061,7 @@
+ 		break;
+ 	case offsetof(struct sctphdr, checksum):
+ 		/* validate that this is actually an SCTP request */
+-		if (skb_csum_is_sctp(skb)) {
++		if (skb->csum_not_inet) {
+ 			type_tucmd = IGC_ADVTXD_TUCMD_L4T_SCTP;
+ 			break;
+ 		}
+@@ -5215,7 +5215,8 @@
+ 
+ 	pci_enable_pcie_error_reporting(pdev);
+ 
+-	err = pci_enable_ptm(pdev, NULL);
++	/* 5.10.55 does not export pci_enable_ptm() (its PTM is off) */
++	err = -EINVAL;
+ 	if (err < 0)
+ 		dev_info(&pdev->dev, "PCIe PTM not supported by PCIe bus/controller\n");
+ 
