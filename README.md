@@ -161,6 +161,10 @@ A `softdep` rule also writes `softdep <loser> pre: <winners>` into
 and a driver binds every matching device when it registers, so a fallback
 such as r8169_lk loaded for one NIC would otherwise take a second NIC whose
 own driver is not loaded yet. kmod skips a softdep module that is missing.
+kmod also takes only the first softdep line for a module, and the snippet's
+comes before the module's own `MODULE_SOFTDEP` (`modules.softdep`), so the
+line keeps that one too: r8169_lk's `pre: realtek` (its PHY driver) comes
+first.
 
 order.py checks every alias two modules can both match for the same
 device (the package against itself and against the official modules; with

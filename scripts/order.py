@@ -307,6 +307,7 @@ def compute(o):
     alias_path = os.path.join(o.toolkit, 'modules.alias')
     if os.path.exists(alias_path):
         other['toolkit'] = alias_file(alias_path)
+    built_path = {}
     if o.linux:
         # the official modules as this build made them (the 5.10 toolkits
         # carry no modules.alias)
@@ -316,7 +317,28 @@ def compute(o):
                 m = f[:-3]
                 if f.endswith('.ko') and m in off_set and m not in shipped and m not in built:
                     built[m] = kmod.modinfo(os.path.join(d, f)).get('alias', [])
+                    built_path[m] = os.path.join(d, f)
         other['kernel'] = built
+
+    # a loser's own softdep (MODULE_SOFTDEP, r8169's "pre: realtek") stays:
+    # kmod takes only the first softdep line for a module, and the one in
+    # the snippet comes before the module's own (modules.softdep), so the
+    # snippet line carries the module's own pre (first) and post as well
+    softpost = {}
+    for b, winners in softdeps.items():
+        path = shipped[b][0] if b in shipped else built_path.get(b)
+        if not path:
+            continue
+        pre, post, cur = [], [], None
+        for entry in kmod.modinfo(path).get('softdep', []):
+            for tok in entry.split():
+                if tok in ('pre:', 'post:'):
+                    cur = pre if tok == 'pre:' else post
+                elif cur is not None and tok not in cur:
+                    cur.append(tok)
+        softdeps[b] = pre + [a for a in winners if a not in pre]
+        if post:
+            softpost[b] = post
     for d in o.dsm or []:
         other['dsm ' + os.path.basename(os.path.normpath(d))] = alias_file(os.path.join(d, 'modules.alias'))
     pairs = {}
@@ -341,18 +363,23 @@ def compute(o):
         first, second = (a, b) if pos.get(a, 1e9) < pos.get(b, 1e9) else (b, a)
         decided.append((first, second, how, src, s))
     return dict(order=order, shipped=shipped, official=off_set, softdeps=softdeps,
-                rules=rules, used=used, placeholders=placeholders,
+                softpost=softpost, rules=rules, used=used, placeholders=placeholders,
                 decided=decided, undecided=undecided)
 
 
-def snippet_text(softdeps):
+def softdep_line(b, pre, post):
+    return f'softdep {b} pre: ' + ' '.join(pre) + (' post: ' + ' '.join(post) if post else '')
+
+
+def snippet_text(softdeps, softpost):
     if not softdeps:
         return ''
     lines = ['# Written by arc-modules scripts/order.py from config/order.conf.',
              '# The specific drivers load before the fallback that also claims',
-             '# their devices, so it only gets what is left.']
+             '# their devices, so it only gets what is left. A module\'s own',
+             '# softdep is part of its line: kmod reads only the first.']
     for b in sorted(softdeps):
-        lines.append(f'softdep {b} pre: ' + ' '.join(softdeps[b]))
+        lines.append(softdep_line(b, softdeps[b], softpost.get(b)))
     return '\n'.join(lines) + '\n'
 
 
@@ -367,7 +394,7 @@ def main():
     o = ap.parse_args()
     r = compute(o)
     text = ''.join(m + '.ko\n' for m in r['order'])
-    snip = snippet_text(r['softdeps'])
+    snip = snippet_text(r['softdeps'], r['softpost'])
     rc = 0
     print()
     print('## modules.order')
@@ -376,7 +403,7 @@ def main():
           f'placeholders for DSM\'s own: {" ".join(r["placeholders"]) or "-"}')
     print('rules applied (order.conf lines): ' + (' '.join(map(str, r['used'])) or '-'))
     for b in sorted(r['softdeps']):
-        print(f'softdep {b} pre: ' + ' '.join(r['softdeps'][b]))
+        print(softdep_line(b, r['softdeps'][b], r['softpost'].get(b)))
     print(f'## alias conflicts decided ({len(r["decided"])})')
     for first, second, how, src, s in r['decided']:
         print(f'{first} before {second}  [{how}; {src}]  {s[0]} / {s[1]}')
