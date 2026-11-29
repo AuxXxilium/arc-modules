@@ -15,7 +15,9 @@ the `modules/<target>/` folders of the release branches and the
 `<target>.tgz` packages arc downloads.
 
 The modules for arc's own *custom* kernel (dsm_linux_fix) are not built here;
-that kernel builds its modules itself.
+that kernel builds its modules itself. Its build.sh fetches `scripts/order.py`,
+`scripts/kmod.py` and `config/order.conf` from this branch, pinned to a
+commit, and writes the same `modules.order` and modprobe.d snippet with them.
 
 ## Usage
 
