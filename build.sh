@@ -723,6 +723,11 @@ collect() {
     || { tail -20 "${w}/collect-report.txt" >&2; die "${t}: collect failed"; }
   collect_subdirs "${t}" "${w}" "${dst}"
   complete_depends "${t}" "${w}" "${dst}"
+  # modules.order (the kernel's order, ours after it, config/order.conf for
+  # the conflicts) and modprobe.d/arc-modules.conf, see scripts/order.py
+  python3 -I "${ROOT}/scripts/order.py" --out "${dst}" --toolkit "${w}/toolkit" \
+    --linux "${w}/linux" --rules "${ROOT}/config/order.conf" >>"${w}/collect-report.txt" \
+    || { tail -20 "${w}/collect-report.txt" >&2; die "${t}: modules.order failed (a conflict without a rule?)"; }
 }
 
 # depends= of every shipped module, completed from the symbols it uses

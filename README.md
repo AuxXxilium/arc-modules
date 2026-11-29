@@ -133,6 +133,43 @@ python3, make, gcc (host tools), patch, git, flock.
    out-of-tree builds do not see the other sources' exports nor, on 5.10,
    the tree's (a modules-only build writes `modules-only.symvers`), and
    arc's loader picks a module's companions by modinfo `depends`.
+7. **Order** (`scripts/order.py`): `modules.order` and
+   `modprobe.d/arc-modules.conf` next to the modules, see below.
+
+## modules.order
+
+depmod ranks the modules that claim the same alias by `modules.order`, and
+`modprobe <modalias>` loads them in that rank: the first one that binds the
+device has it. Each package therefore ships its own `modules.order`, one
+flat `<name>.ko` per line (update/ is merged into the top level or deleted
+before depmod runs):
+
+1. every module of the official kernel in the kernel's order (the dev
+   toolkit's `modules.order`), whether the package ships it or DSM has it on
+   its system partition, so DSM's own modules keep their rank;
+2. the modules the package adds, by name;
+3. the rules of `config/order.conf`, the one place that says which module
+   wins a device two modules claim: winners move before losers (a stable
+   topological sort, nothing else moves). A `dsm` rule may name one of
+   DSM's own out-of-tree modules (mpt3sas_v2, atlantic_v2): it is listed
+   where it ranks, and depmod skips the line where there is no such file.
+
+A `softdep` rule also writes `softdep <loser> pre: <winners>` into
+`modprobe.d/arc-modules.conf`: modprobe loads every module of an alias,
+and a driver binds every matching device when it registers, so a fallback
+such as r8169_lk loaded for one NIC would otherwise take a second NIC whose
+own driver is not loaded yet. kmod skips a softdep module that is missing.
+
+order.py checks every alias two modules can both match for the same
+device (the package against itself and against the official modules; with
+`--dsm` against DSM module trees from arc-dsm, which is how the DSM side of
+`order.conf` was found): each must be decided by a rule or be a pair of
+official modules (the kernel's order). An undecided one fails the build.
+`order.py --check` compares a package's files with a fresh computation.
+
+arc copies both files into its ramdisk; the eudev addon builds depmod's
+order from them there and, in DSM, merges them with DSM's module tree
+(DSM ships no `modules.order` of its own).
 
 ## Verified (2026-11-27, build host: `./build.sh --strict --tgz all`)
 
@@ -324,11 +361,12 @@ config/<series>/
                          -names are DSM's own modules (in its PAT, built
                          outside the GPL tree) the installer does not need
   abi-allow.list         symbols allowed to go n -> y
+config/order.conf        which module wins a device two modules claim
   patches/*.patch        fixes applied to the GPL kernel source
 src/<name>/              out-of-tree sources, see below
 scripts/                 configcheck.py, prune.py, collect.py, depends.py,
-                         compare.py, kmod.py, pin-checksums.sh (pins new
-                         downloads)
+                         order.py, compare.py, kmod.py, pin-checksums.sh
+                         (pins new downloads)
 ```
 
 ## Out-of-tree sources
