@@ -188,56 +188,62 @@ vermagic check refused (every shipped one resolves all its symbols);
 here or needs a bool the official kernel has off whose code cannot live in
 a module (DRM on the 4.4 platforms without it, IRQ_POLL on the nk kernels,
 ...); "headers replaced" are source headers replaced by the official ones.
-`scripts/summary.py output/reports` prints this table. Every module the
-prebuilt set has is built, except the ones built into the official vmlinux
-and a few of DSM's own (see "What does not come from source").
+`scripts/summary.py output/reports` prints this table from a build's
+reports. "shipped" and "both" here are main as released (3dee15ee9, arc-modules
+26.11.30): this build, plus the tcpmss match (0870c9473), minus what the
+per-platform lists (`config/<series>/<platform>.list`) drop since
+2026-11-28 -- DSM's own drbd, vhost, rdma_cm, iw_cm and etxhci-hcd, and
+drivers for hardware no DSM box has; "prebuilt" is the set main had before
+(dc4dd06bd), which "both" is compared with. Every module the prebuilt set has
+is built, except the ones built into the official vmlinux, a few of DSM's own
+(see "What does not come from source") and the ones those lists drop.
 
 | target | shipped | prebuilt | both | vermagic differs | dropped | turned off | oot failed | headers replaced |
 |---|---|---|---|---|---|---|---|---|
-| apollolake-7.2-4.4.302 | 483 | 408 | 407 | 0 | 0 | 3 | - | 1 |
-| apollolake-7.3-4.4.302 | 483 | 408 | 407 | 0 | 0 | 3 | - | 0 |
-| apollolake-7.4-4.4.302 | 483 | 408 | 407 | 0 | 0 | 3 | - | 0 |
-| broadwell-7.2-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 1 |
-| broadwell-7.3-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwell-7.4-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwellnk-7.2-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 1 |
-| broadwellnk-7.3-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwellnk-7.4-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwellnkv2-7.2-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 1 |
-| broadwellnkv2-7.3-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwellnkv2-7.4-4.4.302 | 464 | 365 | 361 | 0 | 0 | 27 | - | 0 |
-| broadwellntbap-7.2-4.4.302 | 465 | 368 | 364 | 0 | 0 | 27 | - | 1 |
-| broadwellntbap-7.3-4.4.302 | 465 | 368 | 364 | 0 | 0 | 27 | - | 0 |
-| broadwellntbap-7.4-4.4.302 | 465 | 368 | 364 | 0 | 0 | 27 | - | 0 |
-| denverton-7.2-4.4.302 | 477 | 368 | 367 | 0 | 0 | 25 | - | 1 |
-| denverton-7.3-4.4.302 | 477 | 368 | 367 | 0 | 0 | 25 | - | 0 |
-| denverton-7.4-4.4.302 | 477 | 368 | 367 | 0 | 0 | 25 | - | 0 |
-| epyc7002-7.2-5.10.55 | 557 | 449 | 448 | 0 | 0 | 0 | - | 1 |
-| epyc7002-7.3-5.10.55 | 557 | 449 | 448 | 0 | 0 | 0 | - | 0 |
-| epyc7002-7.4-5.10.55 | 557 | 449 | 448 | 0 | 0 | 0 | - | 0 |
-| epyc7003-7.4-5.10.55 | 555 | 447 | 446 | 0 | 0 | 0 | - | 0 |
-| geminilake-7.2-4.4.302 | 479 | 406 | 404 | 0 | 0 | 3 | - | 1 |
-| geminilake-7.3-4.4.302 | 479 | 406 | 404 | 0 | 0 | 3 | - | 0 |
-| geminilake-7.4-4.4.302 | 479 | 406 | 404 | 0 | 0 | 3 | - | 0 |
-| geminilakenk-7.2-5.10.55 | 553 | 457 | 451 | 0 | 0 | 7 | - | 20 |
-| geminilakenk-7.3-5.10.55 | 553 | 457 | 451 | 0 | 0 | 3 | - | 0 |
-| geminilakenk-7.4-5.10.55 | 553 | 457 | 451 | 0 | 0 | 3 | - | 0 |
-| icelaked-7.4-5.10.55 | 549 | 439 | 436 | 0 | 0 | 2 | - | 0 |
-| purley-7.2-4.4.302 | 470 | 369 | 364 | 0 | 0 | 29 | - | 1 |
-| purley-7.3-4.4.302 | 470 | 369 | 364 | 0 | 0 | 29 | - | 0 |
-| purley-7.4-4.4.302 | 470 | 369 | 364 | 0 | 0 | 29 | - | 0 |
-| r1000-7.2-4.4.302 | 479 | 374 | 371 | 0 | 0 | 33 | - | 1 |
-| r1000-7.3-4.4.302 | 479 | 374 | 371 | 0 | 0 | 33 | - | 0 |
-| r1000-7.4-4.4.302 | 479 | 374 | 371 | 0 | 0 | 33 | - | 0 |
-| r1000nk-7.2-5.10.55 | 557 | 439 | 438 | 0 | 0 | 7 | - | 19 |
-| r1000nk-7.3-5.10.55 | 557 | 439 | 438 | 0 | 0 | 3 | - | 0 |
-| r1000nk-7.4-5.10.55 | 557 | 439 | 438 | 0 | 0 | 3 | - | 0 |
-| v1000-7.2-4.4.302 | 479 | 377 | 374 | 0 | 0 | 33 | - | 1 |
-| v1000-7.3-4.4.302 | 479 | 377 | 374 | 0 | 0 | 33 | - | 0 |
-| v1000-7.4-4.4.302 | 479 | 377 | 374 | 0 | 0 | 33 | - | 0 |
-| v1000nk-7.2-5.10.55 | 557 | 442 | 441 | 0 | 0 | 7 | - | 19 |
-| v1000nk-7.3-5.10.55 | 557 | 442 | 441 | 0 | 0 | 3 | - | 0 |
-| v1000nk-7.4-5.10.55 | 557 | 443 | 442 | 0 | 0 | 3 | - | 0 |
+| apollolake-7.2-4.4.302 | 459 | 408 | 394 | 0 | 0 | 3 | - | 1 |
+| apollolake-7.3-4.4.302 | 459 | 408 | 394 | 0 | 0 | 3 | - | 0 |
+| apollolake-7.4-4.4.302 | 459 | 408 | 394 | 0 | 0 | 3 | - | 0 |
+| broadwell-7.2-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 1 |
+| broadwell-7.3-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwell-7.4-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwellnk-7.2-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 1 |
+| broadwellnk-7.3-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwellnk-7.4-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwellnkv2-7.2-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 1 |
+| broadwellnkv2-7.3-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwellnkv2-7.4-4.4.302 | 439 | 365 | 358 | 0 | 0 | 27 | - | 0 |
+| broadwellntbap-7.2-4.4.302 | 440 | 368 | 361 | 0 | 0 | 27 | - | 1 |
+| broadwellntbap-7.3-4.4.302 | 440 | 368 | 361 | 0 | 0 | 27 | - | 0 |
+| broadwellntbap-7.4-4.4.302 | 440 | 368 | 361 | 0 | 0 | 27 | - | 0 |
+| denverton-7.2-4.4.302 | 453 | 368 | 365 | 0 | 0 | 25 | - | 1 |
+| denverton-7.3-4.4.302 | 453 | 368 | 365 | 0 | 0 | 25 | - | 0 |
+| denverton-7.4-4.4.302 | 453 | 368 | 365 | 0 | 0 | 25 | - | 0 |
+| epyc7002-7.2-5.10.55 | 525 | 449 | 437 | 0 | 0 | 0 | - | 1 |
+| epyc7002-7.3-5.10.55 | 525 | 449 | 437 | 0 | 0 | 0 | - | 0 |
+| epyc7002-7.4-5.10.55 | 525 | 449 | 437 | 0 | 0 | 0 | - | 0 |
+| epyc7003-7.4-5.10.55 | 523 | 447 | 435 | 0 | 0 | 0 | - | 0 |
+| geminilake-7.2-4.4.302 | 455 | 406 | 391 | 0 | 0 | 3 | - | 1 |
+| geminilake-7.3-4.4.302 | 455 | 406 | 391 | 0 | 0 | 3 | - | 0 |
+| geminilake-7.4-4.4.302 | 455 | 406 | 391 | 0 | 0 | 3 | - | 0 |
+| geminilakenk-7.2-5.10.55 | 524 | 457 | 441 | 0 | 0 | 7 | - | 20 |
+| geminilakenk-7.3-5.10.55 | 524 | 457 | 441 | 0 | 0 | 3 | - | 0 |
+| geminilakenk-7.4-5.10.55 | 524 | 457 | 441 | 0 | 0 | 3 | - | 0 |
+| icelaked-7.4-5.10.55 | 517 | 439 | 426 | 0 | 0 | 2 | - | 0 |
+| purley-7.2-4.4.302 | 444 | 369 | 361 | 0 | 0 | 29 | - | 1 |
+| purley-7.3-4.4.302 | 444 | 369 | 361 | 0 | 0 | 29 | - | 0 |
+| purley-7.4-4.4.302 | 444 | 369 | 361 | 0 | 0 | 29 | - | 0 |
+| r1000-7.2-4.4.302 | 456 | 374 | 369 | 0 | 0 | 33 | - | 1 |
+| r1000-7.3-4.4.302 | 456 | 374 | 369 | 0 | 0 | 33 | - | 0 |
+| r1000-7.4-4.4.302 | 456 | 374 | 369 | 0 | 0 | 33 | - | 0 |
+| r1000nk-7.2-5.10.55 | 528 | 439 | 427 | 0 | 0 | 7 | - | 19 |
+| r1000nk-7.3-5.10.55 | 528 | 439 | 427 | 0 | 0 | 3 | - | 0 |
+| r1000nk-7.4-5.10.55 | 528 | 439 | 427 | 0 | 0 | 3 | - | 0 |
+| v1000-7.2-4.4.302 | 456 | 377 | 372 | 0 | 0 | 33 | - | 1 |
+| v1000-7.3-4.4.302 | 456 | 377 | 372 | 0 | 0 | 33 | - | 0 |
+| v1000-7.4-4.4.302 | 456 | 377 | 372 | 0 | 0 | 33 | - | 0 |
+| v1000nk-7.2-5.10.55 | 528 | 442 | 430 | 0 | 0 | 7 | - | 19 |
+| v1000nk-7.3-5.10.55 | 528 | 442 | 430 | 0 | 0 | 3 | - | 0 |
+| v1000nk-7.4-5.10.55 | 528 | 443 | 431 | 0 | 0 | 3 | - | 0 |
 
 GPU modules shipped: i915, i915-compat, dmabuf, drm, ttm, amdgpu on every
 5.10 target but geminilakenk (amdgpu, ttm and bochs-drm there, on DSM's own
