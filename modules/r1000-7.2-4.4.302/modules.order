@@ -741,6 +741,7 @@ sierra.ko
 skge.ko
 r8169.ko
 r8169_lk.ko
+pgdrv.ko
 sky2.ko
 smartpqi.ko
 aacraid.ko

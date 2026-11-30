@@ -490,8 +490,8 @@ realtek.ko
 regmap-i2c.ko
 regmap-mmio.ko
 cdc-acm.ko
-option.ko
 usb-serial-simple.ko
+option.ko
 rndis_host.ko
 rtc-cmos.ko
 rtsx_pci.ko
@@ -521,6 +521,7 @@ sfc-falcon.ko
 skge.ko
 r8169.ko
 r8169_lk.ko
+pgdrv.ko
 sky2.ko
 smartpqi.ko
 aacraid.ko
