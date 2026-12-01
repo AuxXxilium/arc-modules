@@ -298,6 +298,32 @@ pinned commit with a GitHub token from `ARC_GITHUB_TOKEN` (or `AUX_TOKEN`),
 handed to git through the environment only. Without a token that one
 source fails and the rest of the target still builds.
 
+## Thunderbolt/USB4
+
+`src/thunderbolt` builds Linux 6.18.66's `drivers/thunderbolt` and
+`drivers/net/thunderbolt` (with its `<linux/thunderbolt.h>`, which both
+modules share and which is put in front of the kernel's own) for every 5.10
+target, in place of Synology's 5.10.55 driver. 5.10.55's driver knows the
+Ice Lake/Tiger Lake NHIs and the TB3 controllers only and does not bind AMD
+USB4 hosts; 6.18 adds Alder Lake through Panther/Wildcat Lake, Maple Ridge,
+Barlow Ridge (TB5), working AMD and other USB4 hosts and five years of
+tunnel, hotplug and runtime PM fixes. `compat/tb_compat.h`, included first
+in every file, maps what 5.10.55 lacks or spells another way (the _OSC USB4
+negotiation 5.10 never does reads as "not granted", so the firmware
+connection manager stays in charge wherever there is one); `patches/` holds
+what a header cannot express. The modules keep 5.10's names
+(`thunderbolt.ko`, `thunderbolt-net.ko`) and the sysfs ABI (`authorized`,
+which arc's udev rule writes). The dsm_linux custom kernels build the same
+folder: their build.sh fetches it at a pinned commit.
+
+The official geminilakenk, r1000nk and v1000nk kernels have no PCIe hotplug
+(`CONFIG_HOTPLUG_PCI_PCIE` is off in vmlinux): there a PCIe tunnel (a
+TB3/TB4 NVMe or SATA enclosure, a dock's PCIe devices) is set up, but its
+devices only appear after a PCI rescan and a removal is not seen. USB3
+tunnels (USB4 enclosures and docks that present USB storage) and
+Thunderbolt networking do not need it. The other targets and the custom
+kernels have it.
+
 ## What does not come from source
 
 **epyc7003ntb-7.4-5.10.55** is skipped: Synology publishes no kernel source
@@ -424,6 +450,8 @@ Kinds of sources here:
   WireGuard and exFAT for 4.4, igc (jim3ma's 1.3.1 on 4.4; on 5.10 Linux
   5.10.275's, since Synology's 5.10.55 igc rejects the I226's PHY at
   probe), Coral gasket/apex for 4.4,
+  Thunderbolt/USB4 on 5.10 (thunderbolt, thunderbolt-net: Linux 6.18.66's
+  driver, see Thunderbolt/USB4 below),
   frankcrawford's it87 (where the official kernel has no it87),
   ashmem/binder (anbox, 4.4), AIC8800 aic_load_fw, acpi_call, tty0tty, WCH
   ch35x_38x,

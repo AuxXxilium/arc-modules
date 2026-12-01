@@ -1,0 +1,38 @@
+PCI helpers as 5.10 has them
+
+pcim_iomap_region() is 6.12: the NHI BAR is mapped with
+pcim_iomap_regions()/pcim_iomap_table(). 6.17 split is_pciehp off
+is_hotplug_bridge; 5.10 marks a pciehp-capable downstream port with
+is_hotplug_bridge.
+
+
+diff --git a/drivers/thunderbolt/nhi.c b/drivers/thunderbolt/nhi.c
+index 7e283da..170bec6 100644
+--- a/drivers/thunderbolt/nhi.c
++++ b/drivers/thunderbolt/nhi.c
+@@ -1357,10 +1357,10 @@ static int nhi_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 	nhi->pdev = pdev;
+ 	nhi->ops = (const struct tb_nhi_ops *)id->driver_data;
+ 
+-	nhi->iobase = pcim_iomap_region(pdev, 0, "thunderbolt");
+-	res = PTR_ERR_OR_ZERO(nhi->iobase);
++	res = pcim_iomap_regions(pdev, 1 << 0, "thunderbolt");
+ 	if (res)
+ 		return dev_err_probe(dev, res, "cannot obtain PCI resources, aborting\n");
++	nhi->iobase = pcim_iomap_table(pdev)[0];
+ 
+ 	nhi->hop_count = ioread32(nhi->iobase + REG_CAPS) & 0x3ff;
+ 	dev_dbg(dev, "total paths: %d\n", nhi->hop_count);
+diff --git a/drivers/thunderbolt/tb.c b/drivers/thunderbolt/tb.c
+index be29c56..9520deb 100644
+--- a/drivers/thunderbolt/tb.c
++++ b/drivers/thunderbolt/tb.c
+@@ -3362,7 +3362,7 @@ static bool tb_apple_add_links(struct tb_nhi *nhi)
+ 		if (!pci_is_pcie(pdev))
+ 			continue;
+ 		if (pci_pcie_type(pdev) != PCI_EXP_TYPE_DOWNSTREAM ||
+-		    !pdev->is_pciehp)
++		    !pdev->is_hotplug_bridge)
+ 			continue;
+ 
+ 		link = device_link_add(&pdev->dev, &nhi->pdev->dev,

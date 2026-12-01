@@ -1,0 +1,101 @@
+Lock without scoped guards: 5.10 has no cleanup.h
+
+The control channel request queue and the USB3 port match took the
+mutex and the fwnode reference through guard()/__free(). Explicit
+mutex_lock()/mutex_unlock() and fwnode_handle_put() instead, on the same
+paths. The other scoped guards are in the margining debugfs code, which
+is not built (CONFIG_USB4_DEBUGFS_MARGINING).
+
+
+diff --git a/drivers/thunderbolt/ctl.c b/drivers/thunderbolt/ctl.c
+index 6058c8b..38793c1 100644
+--- a/drivers/thunderbolt/ctl.c
++++ b/drivers/thunderbolt/ctl.c
+@@ -137,14 +137,16 @@ static int tb_cfg_request_enqueue(struct tb_ctl *ctl,
+ 	WARN_ON(test_bit(TB_CFG_REQUEST_ACTIVE, &req->flags));
+ 	WARN_ON(req->ctl);
+ 
+-	guard(mutex)(&ctl->request_queue_lock);
++	mutex_lock(&ctl->request_queue_lock);
+ 	if (!ctl->running) {
++		mutex_unlock(&ctl->request_queue_lock);
+ 		tb_cfg_request_put(req);
+ 		return -ENOTCONN;
+ 	}
+ 	req->ctl = ctl;
+ 	list_add_tail(&req->list, &ctl->request_queue);
+ 	set_bit(TB_CFG_REQUEST_ACTIVE, &req->flags);
++	mutex_unlock(&ctl->request_queue_lock);
+ 	return 0;
+ }
+ 
+@@ -162,12 +164,13 @@ static void tb_cfg_request_dequeue(struct tb_cfg_request *req)
+ {
+ 	struct tb_ctl *ctl = req->ctl;
+ 
+-	guard(mutex)(&ctl->request_queue_lock);
++	mutex_lock(&ctl->request_queue_lock);
+ 	if (tb_cfg_request_is_active(req)) {
+ 		list_del(&req->list);
+ 		clear_bit(TB_CFG_REQUEST_ACTIVE, &req->flags);
+ 		tb_cfg_request_put(req);
+ 	}
++	mutex_unlock(&ctl->request_queue_lock);
+ }
+ 
+ static struct tb_cfg_request *
+@@ -512,11 +515,11 @@ static void tb_ctl_rx_callback(struct tb_ring *ring, struct ring_frame *frame,
+ 	trace_tb_rx(pkg->ctl->index, frame->eof, pkg->buffer, frame->size, !req);
+ 
+ 	if (req) {
+-		scoped_guard(mutex, &pkg->ctl->request_queue_lock) {
+-			if (!tb_cfg_request_is_canceled(req) &&
+-			    req->copy(req, pkg))
+-				schedule_work(&req->work);
+-		}
++		mutex_lock(&pkg->ctl->request_queue_lock);
++		if (!tb_cfg_request_is_canceled(req) &&
++		    req->copy(req, pkg))
++			schedule_work(&req->work);
++		mutex_unlock(&pkg->ctl->request_queue_lock);
+ 		tb_cfg_request_put(req);
+ 	}
+ 
+@@ -586,8 +589,9 @@ err_dequeue:
+  */
+ void tb_cfg_request_cancel(struct tb_cfg_request *req, int err)
+ {
+-	scoped_guard(mutex, &req->ctl->request_queue_lock)
+-		set_bit(TB_CFG_REQUEST_CANCELED, &req->flags);
++	mutex_lock(&req->ctl->request_queue_lock);
++	set_bit(TB_CFG_REQUEST_CANCELED, &req->flags);
++	mutex_unlock(&req->ctl->request_queue_lock);
+ 	cancel_work_sync(&req->work);
+ 	tb_cfg_request_dequeue(req);
+ 	req->result.err = err;
+diff --git a/drivers/thunderbolt/usb4_port.c b/drivers/thunderbolt/usb4_port.c
+index b5e0623..1606a26 100644
+--- a/drivers/thunderbolt/usb4_port.c
++++ b/drivers/thunderbolt/usb4_port.c
+@@ -118,8 +118,9 @@ static void usb4_port_online(struct usb4_port *usb4)
+ bool usb4_usb3_port_match(struct device *usb4_port_dev,
+ 			  const struct fwnode_handle *usb3_port_fwnode)
+ {
+-	struct fwnode_handle *nhi_fwnode __free(fwnode_handle) = NULL;
++	struct fwnode_handle *nhi_fwnode;
+ 	struct usb4_port *usb4;
++	bool same_nhi;
+ 	struct tb_switch *sw;
+ 	struct tb_nhi *nhi;
+ 	u8 usb4_port_num;
+@@ -138,7 +139,9 @@ bool usb4_usb3_port_match(struct device *usb4_port_dev,
+ 		return false;
+ 
+ 	/* Check if USB3 fwnode references same NHI where USB4 port resides */
+-	if (!device_match_fwnode(&nhi->pdev->dev, nhi_fwnode))
++	same_nhi = device_match_fwnode(&nhi->pdev->dev, nhi_fwnode);
++	fwnode_handle_put(nhi_fwnode);
++	if (!same_nhi)
+ 		return false;
+ 
+ 	if (fwnode_property_read_u8(usb3_port_fwnode, "usb4-port-number", &usb4_port_num))

@@ -1,0 +1,33 @@
+FIELD_GET() and check_add_overflow() as 5.10 has them
+
+5.10's FIELD_GET() cannot take a bit-field and its check_add_overflow()
+wants operands of one type: the router version and the property length
+are widened to u32 first. Same values, same overflow check.
+
+
+diff --git a/drivers/thunderbolt/property.c b/drivers/thunderbolt/property.c
+index dc6fde4..ea11f8d 100644
+--- a/drivers/thunderbolt/property.c
++++ b/drivers/thunderbolt/property.c
+@@ -64,7 +64,7 @@ static bool tb_property_entry_valid(const struct tb_property_entry *entry,
+ 			return false;
+ 		if (entry->length > block_len)
+ 			return false;
+-		if (check_add_overflow(entry->value, entry->length, &end) ||
++		if (check_add_overflow(entry->value, (u32)entry->length, &end) ||
+ 		    end > block_len)
+ 			return false;
+ 		break;
+diff --git a/drivers/thunderbolt/tb.h b/drivers/thunderbolt/tb.h
+index 775ed48..4c3f5c0 100644
+--- a/drivers/thunderbolt/tb.h
++++ b/drivers/thunderbolt/tb.h
+@@ -1307,7 +1307,7 @@ static inline struct tb_retimer *tb_to_retimer(struct device *dev)
+  */
+ static inline unsigned int usb4_switch_version(const struct tb_switch *sw)
+ {
+-	return FIELD_GET(USB4_VERSION_MAJOR_MASK, sw->config.thunderbolt_version);
++	return FIELD_GET(USB4_VERSION_MAJOR_MASK, (u32)sw->config.thunderbolt_version);
+ }
+ 
+ /**

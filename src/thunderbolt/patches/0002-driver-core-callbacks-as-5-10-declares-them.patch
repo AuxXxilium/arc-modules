@@ -1,0 +1,108 @@
+Driver core callbacks as 5.10 declares them
+
+5.10's bus_type takes a non-const driver in match() and an int remove(),
+its device_type/bus_type uevent() a non-const device, device_find_child()
+a match with non-const data, and bus_register() a non-const bus_type.
+
+
+diff --git a/drivers/thunderbolt/domain.c b/drivers/thunderbolt/domain.c
+index 83defc9..83b5af7 100644
+--- a/drivers/thunderbolt/domain.c
++++ b/drivers/thunderbolt/domain.c
+@@ -68,7 +68,7 @@ static const struct tb_service_id *__tb_service_match(struct device *dev,
+ 	return NULL;
+ }
+ 
+-static int tb_service_match(struct device *dev, const struct device_driver *drv)
++static int tb_service_match(struct device *dev, struct device_driver *drv)
+ {
+ 	return !!__tb_service_match(dev, drv);
+ }
+@@ -85,7 +85,7 @@ static int tb_service_probe(struct device *dev)
+ 	return driver->probe(svc, id);
+ }
+ 
+-static void tb_service_remove(struct device *dev)
++static int tb_service_remove(struct device *dev)
+ {
+ 	struct tb_service *svc = tb_to_service(dev);
+ 	struct tb_service_driver *driver;
+@@ -93,6 +93,8 @@ static void tb_service_remove(struct device *dev)
+ 	driver = container_of(dev->driver, struct tb_service_driver, driver);
+ 	if (driver->remove)
+ 		driver->remove(svc);
++
++	return 0;
+ }
+ 
+ static void tb_service_shutdown(struct device *dev)
+@@ -308,7 +310,7 @@ static const struct attribute_group *domain_attr_groups[] = {
+ 	NULL,
+ };
+ 
+-const struct bus_type tb_bus_type = {
++struct bus_type tb_bus_type = {
+ 	.name = "thunderbolt",
+ 	.match = tb_service_match,
+ 	.probe = tb_service_probe,
+diff --git a/drivers/thunderbolt/retimer.c b/drivers/thunderbolt/retimer.c
+index 3a0f486..94fe03e 100644
+--- a/drivers/thunderbolt/retimer.c
++++ b/drivers/thunderbolt/retimer.c
+@@ -475,7 +475,7 @@ struct tb_retimer_lookup {
+ 	u8 index;
+ };
+ 
+-static int retimer_match(struct device *dev, const void *data)
++static int retimer_match(struct device *dev, void *data)
+ {
+ 	const struct tb_retimer_lookup *lookup = data;
+ 	struct tb_retimer *rt = tb_to_retimer(dev);
+diff --git a/drivers/thunderbolt/switch.c b/drivers/thunderbolt/switch.c
+index 1cd37b5..3c976a4 100644
+--- a/drivers/thunderbolt/switch.c
++++ b/drivers/thunderbolt/switch.c
+@@ -2323,7 +2323,7 @@ static void tb_switch_release(struct device *dev)
+ 	kfree(sw);
+ }
+ 
+-static int tb_switch_uevent(const struct device *dev, struct kobj_uevent_env *env)
++static int tb_switch_uevent(struct device *dev, struct kobj_uevent_env *env)
+ {
+ 	const struct tb_switch *sw = tb_to_switch(dev);
+ 	const char *type;
+diff --git a/drivers/thunderbolt/xdomain.c b/drivers/thunderbolt/xdomain.c
+index d9c2686..f3a22c3 100644
+--- a/drivers/thunderbolt/xdomain.c
++++ b/drivers/thunderbolt/xdomain.c
+@@ -1016,7 +1016,7 @@ static const struct attribute_group *tb_service_attr_groups[] = {
+ 	NULL,
+ };
+ 
+-static int tb_service_uevent(const struct device *dev, struct kobj_uevent_env *env)
++static int tb_service_uevent(struct device *dev, struct kobj_uevent_env *env)
+ {
+ 	const struct tb_service *svc = container_of_const(dev, struct tb_service, dev);
+ 	char modalias[64];
+@@ -1061,7 +1061,7 @@ static int remove_missing_service(struct device *dev, void *data)
+ 	return 0;
+ }
+ 
+-static int find_service(struct device *dev, const void *data)
++static int find_service(struct device *dev, void *data)
+ {
+ 	const struct tb_property *p = data;
+ 	struct tb_service *svc;
+diff --git a/include/linux/thunderbolt.h b/include/linux/thunderbolt.h
+index 466f315..5442358 100644
+--- a/include/linux/thunderbolt.h
++++ b/include/linux/thunderbolt.h
+@@ -92,7 +92,7 @@ struct tb {
+ 	unsigned long privdata[];
+ };
+ 
+-extern const struct bus_type tb_bus_type;
++extern struct bus_type tb_bus_type;
+ extern const struct device_type tb_service_type;
+ extern const struct device_type tb_xdomain_type;
+ 
