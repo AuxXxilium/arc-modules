@@ -355,6 +355,7 @@ never changed. What is left of the prebuilt set and is not built here:
 | check_signature, dmabuf | geminilakenk | built in (CHECK_SIGNATURE=y, DMA_SHARED_BUFFER=y) |
 | drm_buddy, drm_display_helper | geminilakenk (top level) | modules of the 6.x DRM backport only; they ship in `update/` with it, geminilakenk's 5.10 drm.ko/drm_kms_helper.ko at the top level hold that code |
 | qedr | broadwell*, purley | DSM's own (Synology-signed 8.33.9.0, built on DSM's Mellanox OFED): qed/qede ship here from the same 8.33.9.0 source and OFED from the same 4.1 commit, so DSM's qedr loads on them; FastLinQ's qedr Makefile cannot build against OFED 4.1 |
+| exfat | every target | DSM's own, left to DSM: every DSM 7 ships a Synology-signed exfat.ko per platform, built from Synology's separate exfat-linux GPL source with DSM's hooks (archive bit, creation time, its getattr); what the prebuilt set carried was that file. 26.11.28 to 26.12.04 built arter97's exfat-linux on 4.4 and Linux's fs/exfat on 5.10 instead: neither has the hooks, and arter97's needs the cp437 codepage, which Synology's 4.4 kernels do not build, so no exFAT disk mounted there |
 
 A module built into vmlinux cannot also load as a module (its exports or
 its device are already taken), so the prebuilt copies of those were
@@ -447,7 +448,7 @@ Kinds of sources here:
   (5.10 without IRQ_POLL) and mpi3mr 8.19.1 (5.10); Mellanox OFED
   4.1-1.0.2.0 (mlx_compat, the InfiniBand core, mlx4/mlx5) where DSM ships
   it; Microchip smartpqi 2.1.42-011, Motorcomm yt6801, aqc111 (4.4),
-  WireGuard and exFAT for 4.4, igc (jim3ma's 1.3.1 on 4.4; on 5.10 Linux
+  WireGuard for 4.4, igc (jim3ma's 1.3.1 on 4.4; on 5.10 Linux
   5.10.275's, since Synology's 5.10.55 igc rejects the I226's PHY at
   probe), Coral gasket/apex for 4.4,
   Thunderbolt/USB4 on 5.10 (thunderbolt, thunderbolt-net: Linux 6.18.66's
