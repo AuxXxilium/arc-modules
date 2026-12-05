@@ -1,0 +1,26 @@
+exFAT: mount without the cp437 codepage
+
+The codepage is only used for FAT 8.3 short names, and exFAT has none.
+Synology's 4.4 kernels build only nls_utf8, so load_nls("cp437") fails
+and every exFAT mount failed with "codepage cp437 not found" (-EINVAL).
+Fall back to the kernel's default table instead.
+
+--- a/super.c
++++ b/super.c
+@@ -3688,8 +3688,14 @@
+ 	sprintf(buf, "cp%d", sbi->options.codepage);
+ 	sbi->nls_disk = load_nls(buf);
+ 	if (!sbi->nls_disk) {
+-		exfat_log_msg(sb, KERN_ERR, "codepage %s not found", buf);
+-		goto failed_mount2;
++		/*
++		 * Only FAT 8.3 short names use the codepage and exFAT has none.
++		 * Kernels without it (Synology 4.4 builds only nls_utf8) must
++		 * still mount exFAT: fall back to the kernel default table.
++		 */
++		exfat_log_msg(sb, KERN_INFO,
++			"codepage %s not found, using the default table", buf);
++		sbi->nls_disk = load_nls_default();
+ 	}
+
+ 	sbi->nls_io = load_nls(sbi->options.iocharset);
