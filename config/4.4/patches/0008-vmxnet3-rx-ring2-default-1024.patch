@@ -1,0 +1,40 @@
+vmxnet3: rx ring 2 defaults to 1024 buffers
+
+The same change as 5.10's 0013, whose header has the ESXi measurements:
+ring 2 holds the page buffers ESXi puts the rest of an LRO packet into;
+when they run out under fast inbound TCP with LRO on (DSM's default), ESXi
+completes the packet with an error ("pkts rx OOB" rises), the driver counts
+it in rx_dropped ("Receive dropped" in DSM) and the packet is lost. On 5.10
+(256 buffers) that cost thousands of packets per 30 s test; 1024 lost
+none. The 4.4 driver (1.4.5.0-k, the same in every 4.4 target) starts with
+only 128. The maximum stays 2048.
+
+Only the default changes. vmxnet3_probe_device() puts it in
+adapter->rx_ring2_size, the ring is sized from that (rounded to the buffers
+per packet in vmxnet3_adjust_rx_ring_size()), the completion ring is ring 1
++ ring 2, ethtool -g reports it as "RX Jumbo", and a failed ethtool -G
+falls back to it. ethtool -G ethX rx-jumbo N still sets any size up to
+2048.
+
+Memory: ring 2 is filled with one page per buffer when the interface comes
+up, and freed when it goes down: 4 MiB per rx queue instead of 512 KiB.
+One rx queue per CPU, rounded down to a power of two, at most 8: a 2-CPU
+box spends 8 MiB per active vmxnet3 instead of 1 MiB, 8 CPUs or more 32 MiB
+instead of 4 MiB. Acceptable for DSM. As before, the interface still comes
+up when ring 2 cannot be filled completely.
+
+Not changed: ring 1 stays at this driver's 256 (5.10 and later: 1024). On
+ESXi a fuller ring 1 only matters for floods without LRO, which ESXi drops
+itself without the guest counting them.
+
+--- a/drivers/net/vmxnet3/vmxnet3_int.h
++++ b/drivers/net/vmxnet3/vmxnet3_int.h
+@@ -390,7 +390,7 @@
+ /* must be a multiple of VMXNET3_RING_SIZE_ALIGN */
+ #define VMXNET3_DEF_TX_RING_SIZE    512
+ #define VMXNET3_DEF_RX_RING_SIZE    256
+-#define VMXNET3_DEF_RX_RING2_SIZE   128
++#define VMXNET3_DEF_RX_RING2_SIZE   1024
+
+ #define VMXNET3_MAX_ETH_HDR_SIZE    22
+ #define VMXNET3_MAX_SKB_BUF_SIZE    (3*1024)

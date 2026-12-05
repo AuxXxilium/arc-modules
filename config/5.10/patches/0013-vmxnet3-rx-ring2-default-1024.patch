@@ -1,0 +1,54 @@
+vmxnet3: rx ring 2 defaults to 1024 buffers
+
+Ring 2 holds the page buffers ESXi puts the rest of an LRO packet into.
+With LRO on (DSM's default) and fast inbound TCP, 256 of them run out:
+ESXi then completes the packet with an error (its "pkts rx OOB" counter
+rises by the same number), the driver counts it in drop_total, and that is
+what DSM shows as "Receive dropped" (DSM counts only the driver's drops,
+CONFIG_SYNO_SKIP_RXDROP_BY_CORE). The packets are lost; TCP retransmits.
+
+Measured on ESXi (SA6400, DSM 7.4.1-90080, official 5.10.55 kernel, 8
+vCPUs = 8 rx queues): 16 TCP streams for 30 s into one vmxnet3, two runs
+per setting, "Receive dropped" after each run:
+
+  ring 1 / ring 2      LRO  stock driver    with 0012
+  1024 /  256 (old)    on   2169 / 8243     16677 / 4037
+  1024 /  512          on      0 /  256         0 /   72
+  1024 / 1024          on      0 /    0         0 /    0
+  4096 / 4096          on      0 /    0         0 /    0
+  1024 /  256          off     0 /    0         0 /    0
+
+Every drop was an error completion matched 1:1 by "pkts rx OOB"; there were
+no allocation failures. Small-packet floods (64 and 1400 bytes, no LRO)
+raised "pkts rx OOB" by millions but never rx_dropped: without LRO, ESXi
+drops those itself and the guest's CPU is the limit, so ring 1 stays at
+1024. Linux 6.18 defaults to 512, which still lost some packets here; 1024
+lost none. The maximum stays 4096.
+
+Only the default changes. Everything else follows it: vmxnet3_probe_device()
+puts it in adapter->rx_ring2_size, the ring is sized from that (rounded to
+the buffers per packet in vmxnet3_adjust_rx_ring_size()), the completion
+ring is ring 1 + ring 2, ethtool -g reports it as "RX Jumbo", and a failed
+ethtool -G falls back to it. The rx data ring belongs to ring 1 and does
+not change. ethtool -G ethX rx-jumbo N still sets any size up to 4096.
+
+Memory: ring 2 is filled with one page per buffer when the interface comes
+up (at MTU 1500 too), and freed when it goes down. 1024 buffers are 4 MiB
+per rx queue instead of 1 MiB (plus about 40 KiB of descriptors). The
+driver uses one rx queue per CPU, rounded down to a power of two, at most
+8: a 2-CPU box spends 8 MiB per active vmxnet3 instead of 2 MiB, 8 CPUs or
+more 32 MiB instead of 8 MiB. DSM needs far more memory than that, so this
+is acceptable on small boxes too. As before, the interface still comes up
+when ring 2 cannot be filled completely (only ring 1 must get a buffer).
+
+--- a/drivers/net/vmxnet3/vmxnet3_int.h
++++ b/drivers/net/vmxnet3/vmxnet3_int.h
+@@ -427,7 +427,7 @@
+ /* must be a multiple of VMXNET3_RING_SIZE_ALIGN */
+ #define VMXNET3_DEF_TX_RING_SIZE    512
+ #define VMXNET3_DEF_RX_RING_SIZE    1024
+-#define VMXNET3_DEF_RX_RING2_SIZE   256
++#define VMXNET3_DEF_RX_RING2_SIZE   1024
+
+ #define VMXNET3_DEF_RXDATA_DESC_SIZE 128
+

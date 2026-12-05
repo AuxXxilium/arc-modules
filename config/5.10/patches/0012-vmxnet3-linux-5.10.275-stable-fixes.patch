@@ -31,8 +31,9 @@ vmxnet3_get_hdr_len() (the custom kernels already removed it);
 80c69b31aa5b, c5a344fc13a9 and 5f41212dc2ec report LRO'ed VXLAN/Geneve
 packets with the right GSO type and checksum level.
 
-Not taken: 6.18's 512-entry default for rx ring 2 (256 here). It came with
-the vmxnet3 version 7 work of Linux 5.19, never as a 5.10.y fix.
+Not here: a bigger default for rx ring 2 (256 here, 512 in 6.18, where it
+came with the vmxnet3 version 7 work of Linux 5.19, never as a 5.10.y
+fix). That is patch 0013, which goes to 1024.
 
 --- a/drivers/net/vmxnet3/vmxnet3_drv.c
 +++ b/drivers/net/vmxnet3/vmxnet3_drv.c
