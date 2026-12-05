@@ -94,7 +94,9 @@ python3, make, gcc (host tools), patch, git, flock.
    and `config/<series>/patches/*.patch` are applied (fixes that let an
    in-tree driver build against Synology's tree, and on 5.10 the device IDs
    the prebuilt e1000e, i2c-i801 and snd-hda-intel knew that 5.10.55's
-   lack: patches 0007, 0009 and 0010; igc comes from src/igc instead).
+   lack: patches 0007, 0009 and 0010; igc comes from src/igc instead; and
+   on 5.10 the eight fixes 5.10.y made to vmxnet3 up to 5.10.275, patch
+   0012, whose header lists them).
    Bools the official kernel has off that something in the fragment selects
    (IRQ_POLL on the nk kernels, or the HDMI/SYNC_FILE a DRM driver needs on
    4.4) are not an error: what selects them is turned off and listed in the
