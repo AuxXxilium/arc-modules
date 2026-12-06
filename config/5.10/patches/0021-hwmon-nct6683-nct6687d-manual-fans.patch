@@ -1,0 +1,307 @@
+hwmon: nct6683: the NCT6686D/NCT6687D, and their fans under manual control
+
+As the custom kernels have it (dsm_linux_fix 3cd930ef8b30): chip IDs
+NCT6686D 0xd440 and NCT6687D 0xd590 (upstream's, v6.18; the NCT6683D's
+registers for everything read), and on the NCT6687D pwmN writable with
+pwmN_enable (1 manual, 2 the EC's curve) through the EC's configuration
+request, the out-of-tree nct6687d driver's fan map that MSI's
+B650/B660/X670/Z690/Z790 boards use. Seen on an MSI MS-7D48. On top of
+0020.
+
+--- a/drivers/hwmon/nct6683.c
++++ b/drivers/hwmon/nct6683.c
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ /*
+  * nct6683 - Driver for the hardware monitoring functionality of
+- *	     Nuvoton NCT6683D eSIO
++ *	     Nuvoton NCT6683D/NCT6686D/NCT6687D eSIO
+  *
+  * Copyright (C) 2013  Guenter Roeck <linux@roeck-us.net>
+  *
+@@ -12,9 +12,20 @@
+  *
+  * Chip        #vin    #fan    #pwm    #temp  chip ID
+  * nct6683d     21(1)   16      8       32(1) 0xc730
++ * nct6686d     21(1)   16      8       32(1) 0xd440
++ * nct6687d     21(1)   16      8       32(1) 0xd590
+  *
+  * Notes:
+  *	(1) Total number of vin and temp inputs is 32.
++ *
++ * Fan control on the NCT6687D, which upstream leaves read-only: bit n of
++ * 0xa00 hands pwm n+1 from the EC's own curve to the duty cycle in
++ * 0xa28 + n. Both are written inside a configuration request, 0xa01,
++ * whose phase the EC reports in 0xcf8. This is the default fan map of
++ * the out-of-tree nct6687d driver (Fred78290/nct6687d), the one MSI's
++ * B650/B660/X670/Z690/Z790 boards use. The NCT6687DR on MSI's
++ * B840/B850/X870/Z890 boards moves its system fans elsewhere: there
++ * pwm1 (CPU) and pwm2 (pump) work, and pwm3 and up reach nothing.
+  */
+ 
+ #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+@@ -24,6 +35,7 @@
+ #include <linux/err.h>
+ #include <linux/init.h>
+ #include <linux/io.h>
++#include <linux/iopoll.h>
+ #include <linux/jiffies.h>
+ #include <linux/hwmon.h>
+ #include <linux/hwmon-sysfs.h>
+@@ -32,7 +44,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
+ 
+-enum kinds { nct6683 };
++enum kinds { nct6683, nct6686, nct6687 };
+ 
+ static bool force;
+ module_param(force, bool, 0);
+@@ -40,10 +52,14 @@ MODULE_PARM_DESC(force, "Set to one to enable support for unknown vendors");
+ 
+ static const char * const nct6683_device_names[] = {
+ 	"nct6683",
++	"nct6686",
++	"nct6687",
+ };
+ 
+ static const char * const nct6683_chip_names[] = {
+ 	"NCT6683D",
++	"NCT6686D",
++	"NCT6687D",
+ };
+ 
+ #define DRVNAME "nct6683"
+@@ -63,6 +79,8 @@ static const char * const nct6683_chip_names[] = {
+ 
+ #define SIO_NCT6681_ID		0xb270	/* for later */
+ #define SIO_NCT6683_ID		0xc730
++#define SIO_NCT6686_ID		0xd440
++#define SIO_NCT6687_ID		0xd590
+ #define SIO_ID_MASK		0xFFF0
+ 
+ static inline void
+@@ -161,6 +179,13 @@ superio_exit(int ioreg)
+ #define NCT6683_FAN_CFG_REQ		0x80
+ #define NCT6683_FAN_CFG_DONE		0x40
+ 
++#define NCT6687_REG_FAN_CTRL_MODE	0xa00	/* bit n: pwm n+1 manual */
++#define NCT6687_REG_FAN_ENGINE_STS	0xcf8
++#define NCT6687_FAN_CFG_PHASE		BIT(3)
++#define NCT6687_FAN_CFG_INVALID		BIT(4)
++#define NCT6687_FAN_CFG_CHECK_DONE	BIT(5)
++#define NCT6687_FAN_CFG_LOCK		BIT(6)
++
+ #define NCT6683_REG_CUSTOMER_ID		0x602
+ #define NCT6683_CUSTOMER_ID_INTEL	0x805
+ #define NCT6683_CUSTOMER_ID_MITAC	0xa0e
+@@ -333,6 +358,7 @@ struct nct6683_data {
+ 
+ 	u8 have_pwm;
+ 	u8 pwm[NCT6683_NUM_REG_PWM];
++	u8 fan_ctrl_mode;		/* NCT6687D: 0xa00, manual pwms */
+ 
+ #ifdef CONFIG_PM
+ 	/* Remember extra register values over suspend/resume */
+@@ -599,6 +625,9 @@ static void nct6683_update_pwm(struct device *dev)
+ 			continue;
+ 		data->pwm[i] = nct6683_read(data, NCT6683_REG_PWM(i));
+ 	}
++	if (data->kind == nct6687)
++		data->fan_ctrl_mode = nct6683_read(data,
++						   NCT6687_REG_FAN_CTRL_MODE);
+ }
+ 
+ static struct nct6683_data *nct6683_update_device(struct device *dev)
+@@ -917,6 +946,102 @@ static const struct sensor_template_group nct6683_temp_template_group = {
+ 	.base = 1,
+ };
+ 
++/* True while the EC is in a configuration phase or has a request pending. */
++static bool nct6687_cfg_busy(struct nct6683_data *data)
++{
++	return (nct6683_read(data, NCT6687_REG_FAN_ENGINE_STS) &
++		NCT6687_FAN_CFG_PHASE) ||
++	       (nct6683_read(data, NCT6683_REG_FAN_CFG_CTRL) &
++		NCT6683_FAN_CFG_REQ);
++}
++
++/* Opens a configuration phase: the EC unlocks 0xa00 and 0xa28 + n. */
++static int nct6687_cfg_start(struct nct6683_data *data)
++{
++	bool busy;
++	u16 sts;
++
++	sts = nct6683_read(data, NCT6687_REG_FAN_ENGINE_STS);
++	if (!(sts & NCT6687_FAN_CFG_LOCK) && (sts & NCT6687_FAN_CFG_PHASE))
++		return 0;
++
++	if (read_poll_timeout(nct6687_cfg_busy, busy, !busy, USEC_PER_MSEC,
++			      USEC_PER_SEC, false, data))
++		return -EBUSY;
++
++	nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_REQ);
++
++	if (read_poll_timeout(nct6683_read, sts,
++			      !(sts & NCT6687_FAN_CFG_LOCK) &&
++			      (sts & NCT6687_FAN_CFG_PHASE),
++			      USEC_PER_MSEC, USEC_PER_SEC, false,
++			      data, NCT6687_REG_FAN_ENGINE_STS))
++		return -EIO;
++
++	return 0;
++}
++
++/* Closes it; the EC checks the new configuration and takes or rejects it. */
++static int nct6687_cfg_finish(struct nct6683_data *data)
++{
++	u16 sts;
++
++	nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_DONE);
++
++	if (read_poll_timeout(nct6683_read, sts,
++			      sts & NCT6687_FAN_CFG_CHECK_DONE,
++			      USEC_PER_MSEC, USEC_PER_SEC, false,
++			      data, NCT6687_REG_FAN_ENGINE_STS))
++		return -EIO;
++
++	return sts & NCT6687_FAN_CFG_INVALID ? -EIO : 0;
++}
++
++/*
++ * Hands pwm index + 1 to manual control at duty val -- or, with val < 0,
++ * at the duty the EC runs it at now, unless it is manual already -- or,
++ * with manual false, back to the EC's curve. The duty goes in before the
++ * mode bit, so the fan never runs at a stale one.
++ */
++static int nct6687_set_pwm(struct device *dev, int index, bool manual,
++			   long val)
++{
++	struct nct6683_data *data = dev_get_drvdata(dev);
++	u8 mode;
++	int err;
++
++	mutex_lock(&data->update_lock);
++
++	err = nct6687_cfg_start(data);
++	if (err)
++		goto out;
++
++	mode = nct6683_read(data, NCT6687_REG_FAN_CTRL_MODE);
++	if (manual && (val >= 0 || !(mode & BIT(index)))) {
++		if (val < 0)
++			val = nct6683_read(data, NCT6683_REG_PWM(index));
++		nct6683_write(data, NCT6683_REG_PWM_WRITE(index), val);
++	}
++	if (manual)
++		mode |= BIT(index);
++	else
++		mode &= ~BIT(index);
++	nct6683_write(data, NCT6687_REG_FAN_CTRL_MODE, mode);
++
++	err = nct6687_cfg_finish(data);
++
++	data->fan_ctrl_mode = nct6683_read(data, NCT6687_REG_FAN_CTRL_MODE);
++	if (!err && !!(data->fan_ctrl_mode & BIT(index)) != manual)
++		err = -EIO;
++	data->valid = false;
++out:
++	mutex_unlock(&data->update_lock);
++	if (err)
++		dev_err(dev, "pwm%d: EC refused %s control (%d)\n", index + 1,
++			manual ? "manual" : "automatic", err);
++	return err;
++}
++
+ static ssize_t
+ show_pwm(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+@@ -939,6 +1064,9 @@ store_pwm(struct device *dev, struct device_attribute *attr, const char *buf,
+ 	if (kstrtoul(buf, 10, &val) || val > 255)
+ 		return -EINVAL;
+ 
++	if (data->kind == nct6687)
++		return nct6687_set_pwm(dev, index, true, val) ?: count;
++
+ 	mutex_lock(&data->update_lock);
+ 	nct6683_write(data, NCT6683_REG_FAN_CFG_CTRL, NCT6683_FAN_CFG_REQ);
+ 	usleep_range(1000, 2000);
+@@ -951,16 +1079,56 @@ store_pwm(struct device *dev, struct device_attribute *attr, const char *buf,
+ 
+ SENSOR_TEMPLATE(pwm, "pwm%d", S_IRUGO, show_pwm, store_pwm, 0);
+ 
++/* pwmN_enable as the hwmon ABI has it: 1 manual, 2 the EC's own curve. */
++static ssize_t
++show_pwm_enable(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct nct6683_data *data = nct6683_update_device(dev);
++	int index = to_sensor_dev_attr(attr)->index;
++
++	return sprintf(buf, "%d\n",
++		       data->fan_ctrl_mode & BIT(index) ? 1 : 2);
++}
++
++static ssize_t
++store_pwm_enable(struct device *dev, struct device_attribute *attr,
++		 const char *buf, size_t count)
++{
++	int index = to_sensor_dev_attr(attr)->index;
++	unsigned long val;
++
++	if (kstrtoul(buf, 10, &val) || (val != 1 && val != 2))
++		return -EINVAL;
++
++	/*
++	 * Manual starts from the duty cycle the EC is running the fan at,
++	 * not from whatever 0xa28 + n last held -- 0 at power-on, which
++	 * would stop the fan until the first pwm write.
++	 */
++	return nct6687_set_pwm(dev, index, val == 1, -1) ?: count;
++}
++
++SENSOR_TEMPLATE(pwm_enable, "pwm%d_enable", S_IRUGO, show_pwm_enable,
++		store_pwm_enable, 0);
++
+ static umode_t nct6683_pwm_is_visible(struct kobject *kobj,
+ 				      struct attribute *attr, int index)
+ {
+ 	struct device *dev = kobj_to_dev(kobj);
+ 	struct nct6683_data *data = dev_get_drvdata(dev);
+-	int pwm = index;	/* pwm index */
++	int pwm = index / 2;	/* pwm index */
++	int nr = index % 2;	/* attribute index */
+ 
+ 	if (!(data->have_pwm & (1 << pwm)))
+ 		return 0;
+ 
++	if (data->kind == nct6687)
++		return attr->mode | S_IWUSR;
++
++	/* pwm_enable is the NCT6687D's 0xa00 */
++	if (nr == 1)
++		return 0;
++
+ 	/* Only update pwm values for Mitac boards */
+ 	if (data->customer_id == NCT6683_CUSTOMER_ID_MITAC)
+ 		return attr->mode | S_IWUSR;
+@@ -970,6 +1138,7 @@ static umode_t nct6683_pwm_is_visible(struct kobject *kobj,
+ 
+ static struct sensor_device_template *nct6683_attributes_pwm_template[] = {
+ 	&sensor_dev_template_pwm,
++	&sensor_dev_template_pwm_enable,
+ 	NULL
+ };
+ 
+@@ -1385,6 +1554,12 @@ static int __init nct6683_find(int sioaddr, struct nct6683_sio_data *sio_data)
+ 	case SIO_NCT6683_ID:
+ 		sio_data->kind = nct6683;
+ 		break;
++	case SIO_NCT6686_ID:
++		sio_data->kind = nct6686;
++		break;
++	case SIO_NCT6687_ID:
++		sio_data->kind = nct6687;
++		break;
+ 	default:
+ 		if (val != 0xffff)
+ 			pr_debug("unsupported chip ID: 0x%04x\n", val);
