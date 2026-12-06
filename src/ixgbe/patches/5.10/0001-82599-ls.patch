@@ -1,0 +1,62 @@
+ixgbe: the 82599 LS (0x154F) DSM's own ixgbe binds
+
+Synology's 5.10.55 ixgbe (DSM's own module) binds the 82599 LS backplane
+LOM 0x154F; Intel's out-of-tree driver never had it, so with src/ixgbe
+nothing binds it. As the custom kernels restore it for their out-of-tree
+ixgbe (dsm_linux_fix ca011d9a1a2f): the ID, the table entry and its media
+type (fiber_lco, as upstream assigns it and reads nowhere). Intel's tree
+also picks the MAC type by device ID in ixgbe_set_mac_type(), which the
+custom kernels' commit misses (there the part would probe as an unknown
+MAC and fail): 0x154F is an 82599EB here, as in-tree board_82599 has it.
+Not tested on hardware (an OEM backplane SKU).
+
+--- a/src/ixgbe_type.h
++++ b/src/ixgbe_type.h
+@@ -89,6 +89,7 @@
+ #define IXGBE_DEV_ID_82599_SFP_EM		0x1507
+ #define IXGBE_DEV_ID_82599_SFP_SF2		0x154D
+ #define IXGBE_DEV_ID_82599_SFP_SF_QP		0x154A
++#define IXGBE_DEV_ID_82599_LS			0x154F
+ #define IXGBE_DEV_ID_82599_QSFP_SF_QP		0x1558
+ #define IXGBE_DEV_ID_82599EN_SFP		0x1557
+ #define IXGBE_SUBDEV_ID_82599EN_SFP_OCP1	0x0001
+@@ -3675,6 +3676,7 @@
+ enum ixgbe_media_type {
+ 	ixgbe_media_type_unknown = 0,
+ 	ixgbe_media_type_fiber,
++	ixgbe_media_type_fiber_lco,
+ 	ixgbe_media_type_fiber_qsfp,
+ 	ixgbe_media_type_copper,
+ 	ixgbe_media_type_backplane,
+--- a/src/ixgbe_main.c
++++ b/src/ixgbe_main.c
+@@ -128,6 +128,7 @@
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_82599_SFP_SF2), 0},
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_82599EN_SFP), 0},
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_82599_SFP_SF_QP), 0},
++	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_82599_LS), 0},
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_82599_QSFP_SF_QP), 0},
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_X540T1), 0},
+ 	{PCI_VDEVICE(INTEL, IXGBE_DEV_ID_X550T), 0},
+--- a/src/ixgbe_api.c
++++ b/src/ixgbe_api.c
+@@ -152,6 +152,7 @@
+ 	case IXGBE_DEV_ID_82599_SFP_SF2:
+ 	case IXGBE_DEV_ID_82599_SFP_SF_QP:
+ 	case IXGBE_DEV_ID_82599_QSFP_SF_QP:
++	case IXGBE_DEV_ID_82599_LS:
+ 	case IXGBE_DEV_ID_82599EN_SFP:
+ 	case IXGBE_DEV_ID_82599_CX4:
+ 	case IXGBE_DEV_ID_82599_T3_LOM:
+--- a/src/ixgbe_82599.c
++++ b/src/ixgbe_82599.c
+@@ -529,6 +529,9 @@
+ 	case IXGBE_DEV_ID_82599_T3_LOM:
+ 		media_type = ixgbe_media_type_copper;
+ 		break;
++	case IXGBE_DEV_ID_82599_LS:
++		media_type = ixgbe_media_type_fiber_lco;
++		break;
+ 	case IXGBE_DEV_ID_82599_QSFP_SF_QP:
+ 		media_type = ixgbe_media_type_fiber_qsfp;
+ 		break;
