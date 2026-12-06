@@ -569,7 +569,6 @@ e1000.ko
 e1000e.ko
 efifb.ko
 efivarfs.ko
-exfat.ko
 f71805f.ko
 f71882fg.ko
 f75375s.ko
@@ -583,6 +582,7 @@ gpio-it87.ko
 gpio-sch.ko
 gpio-sch311x.ko
 gpio-vx855.ko
+gpio_keys.ko
 hpilo.ko
 hpsa.ko
 hvc_console.ko
@@ -679,6 +679,9 @@ pcspkr.ko
 phy.ko
 phy-mt65xx-usb3.ko
 piix.ko
+pinctrl-broxton.ko
+pinctrl-cannonlake.ko
+pinctrl-sunrisepoint.ko
 pktcdvd.ko
 pl2303.ko
 pmbus.ko
@@ -749,6 +752,7 @@ snd-hda-codec-realtek.ko
 snd-hda-codec-si3054.ko
 snd-hda-codec-via.ko
 snd-pcm-dmaengine.ko
+soc_button_array.ko
 softcursor.ko
 spcp8x5.ko
 sr9700.ko

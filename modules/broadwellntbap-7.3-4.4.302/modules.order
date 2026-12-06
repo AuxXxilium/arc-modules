@@ -580,7 +580,6 @@ e1000e.ko
 efivarfs.ko
 evdev.ko
 evbug.ko
-exfat.ko
 f71805f.ko
 f71882fg.ko
 f75375s.ko

@@ -360,7 +360,6 @@ e1000.ko
 e1000e.ko
 evdev.ko
 evbug.ko
-exfat.ko
 f71805f.ko
 f71882fg.ko
 f75375s.ko
@@ -378,6 +377,7 @@ gpio-it87.ko
 gpio-sch.ko
 gpio-sch311x.ko
 gpio-vx855.ko
+gpio_keys.ko
 gpu-sched.ko
 hd3ss3220.ko
 hinic.ko
@@ -404,9 +404,11 @@ ide-pci-generic.ko
 igbvf.ko
 igc.ko
 intel-gtt.ko
+intel-hid.ko
 intel-lpss.ko
 intel-lpss-acpi.ko
 intel-lpss-pci.ko
+intel-vbtn.ko
 intel_auxiliary.ko
 intel_idle.ko
 intel_pmc_core.ko
@@ -423,6 +425,7 @@ ipmi_si.ko
 ipmi_ssif.ko
 iptable_raw.ko
 isci.ko
+it5571.ko
 it87.ko
 iw_cm.ko
 ixgbe.ko
@@ -507,6 +510,16 @@ phy.ko
 phy-intel-lgm-emmc.ko
 phy-lgm-usb.ko
 piix.ko
+pinctrl-broxton.ko
+pinctrl-cannonlake.ko
+pinctrl-cherryview.ko
+pinctrl-geminilake.ko
+pinctrl-icelake.ko
+pinctrl-intel.ko
+pinctrl-jasperlake.ko
+pinctrl-lynxpoint.ko
+pinctrl-sunrisepoint.ko
+pinctrl-tigerlake.ko
 pktcdvd.ko
 pl2303.ko
 pldmfw.ko
@@ -595,6 +608,8 @@ snd-intel-dspcfg.ko
 snd-pcm-dmaengine.ko
 snd-soc-ac97.ko
 snd-soc-core.ko
+soc_button_array.ko
+sparse-keymap.ko
 spcp8x5.ko
 sr9700.ko
 sr9800.ko
