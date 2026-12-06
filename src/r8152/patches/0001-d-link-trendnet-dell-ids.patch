@@ -1,0 +1,25 @@
+r8152: the D-Link, Trendnet and Dell IDs of the custom kernels
+
+D-Link 2001:b301, Trendnet 20f4:e02b and Dell 413c:b097, which the
+custom kernels add to Realtek's r8152 (dsm_linux_fix d46d8ef9a7ab; upstream
+r8152 binds them). 2.22.1 has the ASUS 0b05:1d91 the custom kernels added
+in 9419606925aa already.
+
+--- a/src/r8152.c
++++ b/src/r8152.c
+@@ -34814,6 +34814,15 @@
+ 	REALTEK_USB_DEVICE(VENDOR_ID_ASUSTEK, 0x1976),
+ 	REALTEK_USB_DEVICE(VENDOR_ID_ASUSTEK, 0x1d91),
+ 
++	/* D-Link */
++	REALTEK_USB_DEVICE(0x2001, 0xb301),
++
++	/* Trendnet */
++	REALTEK_USB_DEVICE(0x20f4, 0xe02b),
++
++	/* Dell */
++	REALTEK_USB_DEVICE(0x413c, 0xb097),
++
+ 	{}
+ };
+ 
