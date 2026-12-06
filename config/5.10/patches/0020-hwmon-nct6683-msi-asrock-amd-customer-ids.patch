@@ -1,0 +1,60 @@
+hwmon: nct6683: the customer IDs of MSI, ASRock and AMD boards
+
+nct6683 refuses a board whose customer ID it does not know, so these got
+no sensors at all: MSI 0x201/0x200/0x207/0x20d, AMD 0x162b, ASRock
+0xe2c/0xe1b/0x1631/0x163e/0x1621, as the custom kernels have them
+(dsm_linux_fix b2eea7c8cfb7, and e182845b9441's ASROCK5). Case labels
+only, no new chip handling.
+
+--- a/drivers/hwmon/nct6683.c
++++ b/drivers/hwmon/nct6683.c
+@@ -164,6 +164,16 @@ superio_exit(int ioreg)
+ #define NCT6683_REG_CUSTOMER_ID		0x602
+ #define NCT6683_CUSTOMER_ID_INTEL	0x805
+ #define NCT6683_CUSTOMER_ID_MITAC	0xa0e
++#define NCT6683_CUSTOMER_ID_MSI		0x201
++#define NCT6683_CUSTOMER_ID_MSI2	0x200
++#define NCT6683_CUSTOMER_ID_MSI3	0x207
++#define NCT6683_CUSTOMER_ID_MSI4	0x20d
++#define NCT6683_CUSTOMER_ID_AMD		0x162b
++#define NCT6683_CUSTOMER_ID_ASROCK	0xe2c
++#define NCT6683_CUSTOMER_ID_ASROCK2	0xe1b
++#define NCT6683_CUSTOMER_ID_ASROCK3	0x1631
++#define NCT6683_CUSTOMER_ID_ASROCK4	0x163e
++#define NCT6683_CUSTOMER_ID_ASROCK5	0x1621
+ 
+ #define NCT6683_REG_BUILD_YEAR		0x604
+ #define NCT6683_REG_BUILD_MONTH		0x605
+@@ -1218,9 +1228,32 @@ static int nct6683_probe(struct platform_device *pdev)
+ 		break;
+ 	case NCT6683_CUSTOMER_ID_MITAC:
+ 		break;
++	case NCT6683_CUSTOMER_ID_MSI:
++		break;
++	case NCT6683_CUSTOMER_ID_MSI2:
++		break;
++	case NCT6683_CUSTOMER_ID_MSI3:
++		break;
++	case NCT6683_CUSTOMER_ID_MSI4:
++		break;
++	case NCT6683_CUSTOMER_ID_AMD:
++		break;
++	case NCT6683_CUSTOMER_ID_ASROCK:
++		break;
++	case NCT6683_CUSTOMER_ID_ASROCK2:
++		break;
++	case NCT6683_CUSTOMER_ID_ASROCK3:
++		break;
++	case NCT6683_CUSTOMER_ID_ASROCK4:
++		break;
++	case NCT6683_CUSTOMER_ID_ASROCK5:
++		break;
+ 	default:
+ 		if (!force)
+ 			return -ENODEV;
++		dev_warn(dev, "Enabling support for unknown customer ID 0x%04x\n",
++			 data->customer_id);
++		break;
+ 	}
+ 
+ 	nct6683_init_device(data);
