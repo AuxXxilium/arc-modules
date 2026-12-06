@@ -1,0 +1,35 @@
+hwmon: f71882fg: F71858AD, F81966 and F81968
+
+Three Fintek Super-I/O chip IDs on the paths of their siblings (F71858AD
+0x0903 as the F71858, F81966 0x1502 and F81968 0x1806 as the F81866A),
+as the custom kernels have them (dsm_linux_fix e182845b9441).
+
+--- a/drivers/hwmon/f71882fg.c
++++ b/drivers/hwmon/f71882fg.c
+@@ -49,6 +49,9 @@
+ #define SIO_F81768D_ID		0x1210	/* Chipset ID */
+ #define SIO_F81865_ID		0x0704	/* Chipset ID */
+ #define SIO_F81866_ID		0x1010	/* Chipset ID */
++#define SIO_F71858AD_ID		0x0903	/* Chipset ID */
++#define SIO_F81966_ID		0x1502	/* Chipset ID */
++#define SIO_F81968_ID		0x1806	/* Chipset ID */
+ 
+ #define REGION_LENGTH		8
+ #define ADDR_REG_OFFSET		5
+@@ -2636,6 +2639,7 @@ static int __init f71882fg_find(int sioaddr, struct f71882fg_sio_data *sio_data)
+ 		sio_data->type = f71808a;
+ 		break;
+ 	case SIO_F71858_ID:
++	case SIO_F71858AD_ID:
+ 		sio_data->type = f71858fg;
+ 		break;
+ 	case SIO_F71862_ID:
+@@ -2672,6 +2676,8 @@ static int __init f71882fg_find(int sioaddr, struct f71882fg_sio_data *sio_data)
+ 		sio_data->type = f81865f;
+ 		break;
+ 	case SIO_F81866_ID:
++	case SIO_F81966_ID:
++	case SIO_F81968_ID:
+ 		sio_data->type = f81866a;
+ 		break;
+ 	default:
