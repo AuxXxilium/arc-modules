@@ -1,0 +1,34 @@
+mpt3sas: the ATTO ExpressSAS H12xx GT
+
+ATTO's rebrand of the Sea 3816 (Hard Secure, 0x00E6) under ATTO's vendor
+ID 117c, as the custom kernels have it (dsm_linux_fix b0cd23742d84, from
+upstream 6.12). 55.00 picks everything by device ID, so the entry is all
+it needs. Upstream also reads the SAS address from ATTO's NVRAM
+(mpt3sas_atto_init()); without that the card keeps the address its
+firmware reports, as on the custom kernels. Not tested on hardware.
+
+--- a/mpi/mpi2_cnfg.h
++++ b/mpi/mpi2_cnfg.h
+@@ -554,6 +554,7 @@
+ ****************************************************************************/
+ 
+ #define MPI2_MFGPAGE_VENDORID_LSI                   (0x1000)
++#define MPI2_MFGPAGE_VENDORID_ATTO                  (0x117C)
+ 
+ /* MPI v2.0 SAS products */
+ #define MPI2_MFGPAGE_DEVID_SAS2004                  (0x0070)
+--- a/mpt3sas_scsih.c
++++ b/mpt3sas_scsih.c
+@@ -16907,6 +16907,12 @@
+ 	{ MPI2_MFGPAGE_VENDORID_LSI, MPI26_MFGPAGE_DEVID_INVALID1_3816,
+ 		PCI_ANY_ID, PCI_ANY_ID },
+ 
++	/*
++	 * ATTO Branded ExpressSAS H12xx GT
++	 */
++	{ MPI2_MFGPAGE_VENDORID_ATTO, MPI26_MFGPAGE_DEVID_HARD_SEC_3816,
++		PCI_ANY_ID, PCI_ANY_ID },
++
+ 	{0}     /* Terminating entry */
+ };
+ 
