@@ -98,7 +98,14 @@ python3, make, gcc (host tools), patch, git, flock.
    on 5.10 the eight fixes 5.10.y made to vmxnet3 up to 5.10.275, patch
    0012, whose header lists them; vmxnet3's rx ring 2 starts at 1024
    buffers instead of 256 on 5.10 and 128 on 4.4, patches 5.10/0013 and
-   4.4/0008, against LRO packets ESXi drops when it runs out).
+   4.4/0008, against LRO packets ESXi drops when it runs out; on 5.10 also
+   the device IDs the custom kernels added to modules built from here,
+   patches 0014-0023: the usb-serial tables of 5.10.y (option, qcserial,
+   pl2303, cp210x, ftdi_sio, usb-serial-simple, ch341), cdc_ether,
+   rndis_host, sr9700 and lan78xx IDs, sky2/mvsas/arcmsr/mlx5_core PCI IDs,
+   i2c-i801 Arrow Lake-H/Panther Lake, intel-lpss-pci Alder Lake to Panther
+   Lake, lm90 TMP461, nct6683 MSI/ASRock/AMD boards and NCT6687D fans,
+   f71882fg F71858AD/F81966/F81968, intel_pmc_core Alder/Raptor Lake).
    Bools the official kernel has off that something in the fragment selects
    (IRQ_POLL on the nk kernels, or the HDMI/SYNC_FILE a DRM driver needs on
    4.4) are not an error: what selects them is turned off and listed in the
@@ -454,12 +461,19 @@ Kinds of sources here:
   it; Microchip smartpqi 2.1.42-011, Motorcomm yt6801, aqc111 (4.4),
   WireGuard for 4.4, igc (jim3ma's 1.3.1 on 4.4; on 5.10 Linux
   5.10.275's, since Synology's 5.10.55 igc rejects the I226's PHY at
-  probe), Coral gasket/apex for 4.4,
+  probe), Coral gasket/apex (on 5.10 in place of the staging driver, as
+  the custom kernels have it; its dma-buf ioctl only where the kernel has
+  dma-buf),
   Thunderbolt/USB4 on 5.10 (thunderbolt, thunderbolt-net: Linux 6.18.66's
   driver, see Thunderbolt/USB4 below),
   frankcrawford's it87 (where the official kernel has no it87),
+  the custom kernels' it5571 (ITE IT5571 EC fans of UGREEN and Minisforum
+  boxes, 5.10),
   ashmem/binder (anbox, 4.4), AIC8800 aic_load_fw, acpi_call, tty0tty, WCH
   ch35x_38x,
+* device IDs the custom kernels added to vendor drivers, as patches of
+  their recipes: r8152 (D-Link, Trendnet, Dell), ixgbe 82599 LS 0x154F
+  (5.10), mpt3sas ATTO ExpressSAS H12xx GT (5.10),
 * kernel drivers built under another name or outside their Kconfig, from
   the target's own source: r8169_lk (the kernel's r8169 next to
   Realtek's), the r1000/v1000 phylib drivers (tg3, b44, asix, lan78xx and
