@@ -1,0 +1,49 @@
+i2c-i801: Arrow Lake-H and Panther Lake SMBus
+
+On top of 0009: Arrow Lake-H 0x7722, Panther Lake-H 0xe322 and Panther
+Lake-P 0xe422, with the feature set of the others, as the custom kernels
+have them (dsm_linux_fix 5ec28feec89b, 8e0a13971198). Only where
+i2c-i801 is a module.
+
+--- a/drivers/i2c/busses/i2c-i801.c
++++ b/drivers/i2c/busses/i2c-i801.c
+@@ -80,6 +80,9 @@
+  * Meteor Lake-P (SOC)	0x7e22	32	hard	yes	yes	yes
+  * Meteor Lake PCH-S (PCH)	0x7f23	32	hard	yes	yes	yes
+  * Meteor Lake SoC-S (SOC)	0xae22	32	hard	yes	yes	yes
++ * Arrow Lake-H (SOC)	0x7722	32	hard	yes	yes	yes
++ * Panther Lake-H (SOC)	0xe322	32	hard	yes	yes	yes
++ * Panther Lake-P (SOC)	0xe422	32	hard	yes	yes	yes
+  *
+  * Features supported by this driver:
+  * Software PEC				no
+@@ -265,6 +268,9 @@
+ #define PCI_DEVICE_ID_INTEL_METEOR_LAKE_P_SMBUS		0x7e22
+ #define PCI_DEVICE_ID_INTEL_METEOR_LAKE_PCH_S_SMBUS		0x7f23
+ #define PCI_DEVICE_ID_INTEL_METEOR_LAKE_SOC_S_SMBUS		0xae22
++#define PCI_DEVICE_ID_INTEL_ARROW_LAKE_H_SMBUS		0x7722
++#define PCI_DEVICE_ID_INTEL_PANTHER_LAKE_H_SMBUS	0xe322
++#define PCI_DEVICE_ID_INTEL_PANTHER_LAKE_P_SMBUS	0xe422
+ #define PCI_DEVICE_ID_INTEL_LYNXPOINT_SMBUS		0x8c22
+ #define PCI_DEVICE_ID_INTEL_WILDCATPOINT_SMBUS		0x8ca2
+ #define PCI_DEVICE_ID_INTEL_WELLSBURG_SMBUS		0x8d22
+@@ -1490,6 +1496,9 @@ static const struct pci_device_id i801_ids[] = {
+ 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_METEOR_LAKE_P_SMBUS) },
+ 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_METEOR_LAKE_PCH_S_SMBUS) },
+ 	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_METEOR_LAKE_SOC_S_SMBUS) },
++	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_ARROW_LAKE_H_SMBUS) },
++	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_PANTHER_LAKE_H_SMBUS) },
++	{ PCI_DEVICE(PCI_VENDOR_ID_INTEL, PCI_DEVICE_ID_INTEL_PANTHER_LAKE_P_SMBUS) },
+ 	{ 0, }
+ };
+ 
+@@ -2186,6 +2195,9 @@ static int i801_probe(struct pci_dev *dev, const struct pci_device_id *id)
+ 	case PCI_DEVICE_ID_INTEL_METEOR_LAKE_P_SMBUS:
+ 	case PCI_DEVICE_ID_INTEL_METEOR_LAKE_PCH_S_SMBUS:
+ 	case PCI_DEVICE_ID_INTEL_METEOR_LAKE_SOC_S_SMBUS:
++	case PCI_DEVICE_ID_INTEL_ARROW_LAKE_H_SMBUS:
++	case PCI_DEVICE_ID_INTEL_PANTHER_LAKE_H_SMBUS:
++	case PCI_DEVICE_ID_INTEL_PANTHER_LAKE_P_SMBUS:
+ 		priv->features |= FEATURE_BLOCK_PROC;
+ 		priv->features |= FEATURE_I2C_BLOCK_READ;
+ 		priv->features |= FEATURE_IRQ;
